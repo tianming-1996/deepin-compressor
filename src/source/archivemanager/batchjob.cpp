@@ -9,6 +9,7 @@
 #include "common/ddlog.h"
 
 #include <QDir>
+#include <QFile>
 #include <QDebug>
 
 BatchJob::BatchJob(QObject *parent)
@@ -298,5 +299,185 @@ void BatchExtractJob::slotHandleSingleJobFinished()
         }
     } else {
         qCWarning(appLog) << "No current job to handle";
+    }
+}
+
+BatchCreateJob::BatchCreateJob(QObject *parent)
+    : BatchJob(parent)
+{
+    qCDebug(appLog) << "BatchCreateJob instance created";
+    m_eJobType = JT_BatchCreate;
+}
+
+BatchCreateJob::~BatchCreateJob()
+{
+    // clearSubjobs() 由 ~BatchJob() 调用
+}
+
+void BatchCreateJob::setCompressOptions(const CompressOptions &options)
+{
+    m_stOptions = options;
+}
+
+void BatchCreateJob::setBatchTotalSize(qint64 qTotalSize)
+{
+    m_qBatchTotalSize = qTotalSize;
+}
+
+void BatchCreateJob::setMapItemSizes(const QMap<QString, qint64> &mapSizes)
+{
+    m_mapItemSizes = mapSizes;
+}
+
+bool BatchCreateJob::setArchiveFiles(const QStringList &listFiles,
+                                     const QStringList &listTargetPaths,
+                                     UiTools::AssignPluginType eType)
+{
+    qCDebug(appLog) << "Setting archive files for batch create, count:" << listFiles.count();
+    m_listFiles = listFiles;
+    m_listTargetPaths = listTargetPaths;
+    m_ePluginType = eType;
+    m_iArchiveCount = listFiles.count();
+
+    bool bResult = false;
+    for (int i = 0; i < listFiles.count(); ++i) {
+        if (addCreateItem(listFiles[i], listTargetPaths[i], eType)) {
+            bResult = true;
+        }
+    }
+    return bResult;
+}
+
+bool BatchCreateJob::addCreateItem(const QString &strSourceFile,
+                                   const QString &strTargetPath,
+                                   UiTools::AssignPluginType eType)
+{
+    qCDebug(appLog) << "Adding create item for:" << strSourceFile << "->" << strTargetPath;
+    ReadOnlyArchiveInterface *pIface = UiTools::createInterface(strTargetPath, true, eType);
+    if (!pIface) {
+        qCWarning(appLog) << "Failed to create interface for:" << strTargetPath;
+        return false;
+    }
+
+    FileEntry entry;
+    QFileInfo srcInfo(strSourceFile);
+    entry.strFullPath = strSourceFile;
+    entry.strFileName = srcInfo.fileName();
+    entry.isDirectory = srcInfo.isDir();
+    entry.qSize = m_mapItemSizes.value(strSourceFile, srcInfo.size());
+    QList<FileEntry> listEntry;
+    listEntry << entry;
+
+    CompressOptions stOptions = m_stOptions;
+    stOptions.qTotalSize = entry.qSize;
+
+    CreateJob *pCreateJob = new CreateJob(listEntry, pIface, stOptions, this);
+    connect(pCreateJob, &CreateJob::signalprogress, this, &BatchCreateJob::slotHandleSingleJobProgress);
+    connect(pCreateJob, &CreateJob::signalCurFileName, this, &BatchCreateJob::slotHandleSingleJobCurFileName);
+    connect(pCreateJob, &CreateJob::signalJobFinshed, this, &BatchCreateJob::slotHandleSingleJobFinished);
+
+    pIface->setParent(pCreateJob);
+
+    addSubjob(pCreateJob);
+    return true;
+}
+
+void BatchCreateJob::start()
+{
+    qCDebug(appLog) << "Starting batch create with" << subjobs().count() << "jobs";
+    if (subjobs().count() == 0) {
+        qCWarning(appLog) << "No subjobs to start";
+        return;
+    }
+    m_iCurArchiveIndex = 0;
+    m_pCurJob = subjobs().at(0);
+    emit signalCurArchiveName(QFileInfo(m_listFiles[0]).fileName());
+    m_pCurJob->start();
+}
+
+bool BatchCreateJob::doKill()
+{
+    qCDebug(appLog) << "BatchCreateJob::doKill called";
+    if (m_pCurJob) {
+        m_pCurJob->kill();
+    }
+    return false;
+}
+
+void BatchCreateJob::slotHandleSingleJobProgress(double dPercentage)
+{
+    if (m_qBatchTotalSize > 0 && m_iCurArchiveIndex < m_listFiles.size()) {
+        qint64 qCurSize = m_mapItemSizes.value(m_listFiles[m_iCurArchiveIndex], 0);
+        double dProgress = double(qCurSize) * dPercentage / m_qBatchTotalSize + m_dLastPercentage;
+        emit signalprogress(dProgress);
+    } else {
+        emit signalprogress(dPercentage);
+    }
+}
+
+void BatchCreateJob::slotHandleSingleJobCurFileName(const QString &strName)
+{
+    emit signalCurFileName(strName);
+}
+
+void BatchCreateJob::slotHandleSingleJobFinished()
+{
+    qCDebug(appLog) << "BatchCreateJob single job finished handler called";
+    if (!m_pCurJob) {
+        qCWarning(appLog) << "No current job to handle";
+        return;
+    }
+
+    PluginFinishType eFinish = m_pCurJob->m_eFinishedType;
+    QString strCurFile = m_listFiles[m_iCurArchiveIndex];
+    QString strCurTarget = m_listTargetPaths[m_iCurArchiveIndex];
+
+    if (PFT_Nomral == eFinish) {
+        ++m_iSuccessCount;
+        m_listSuccessPaths << strCurTarget;
+    } else if (PFT_Error == eFinish) {
+        ++m_iFailedCount;
+        m_listFailedItems << QFileInfo(strCurFile).fileName();
+        m_listFailedReasons << tr("Failed");
+        QFile::remove(strCurTarget);
+    } else if (PFT_Cancel == eFinish) {
+        QFile::remove(strCurTarget);
+        ++m_iFailedCount;
+        m_listFailedItems << QFileInfo(strCurFile).fileName();
+        m_listFailedReasons << tr("Canceled");
+
+        m_eFinishedType = PFT_Cancel;
+        m_eJobType = JT_BatchCreate;
+        emit signalBatchSummary(m_iSuccessCount, m_iFailedCount,
+                                m_listFailedItems, m_listFailedReasons,
+                                m_listSuccessPaths);
+        emit signalJobFinshed();
+        return;
+    }
+
+    removeSubjob(m_pCurJob);
+    m_pCurJob = nullptr;
+
+    if (!hasSubjobs()) {
+        if (m_iFailedCount == 0) {
+            m_eFinishedType = PFT_Nomral;
+        } else {
+            m_eFinishedType = PFT_Error;
+            m_eErrorType = ET_PluginError;
+        }
+        m_eJobType = JT_BatchCreate;
+        emit signalBatchSummary(m_iSuccessCount, m_iFailedCount,
+                                m_listFailedItems, m_listFailedReasons,
+                                m_listSuccessPaths);
+        emit signalJobFinshed();
+    } else {
+        ++m_iCurArchiveIndex;
+        qint64 qCurSize = m_mapItemSizes.value(m_listFiles[m_iCurArchiveIndex], 0);
+        if (m_qBatchTotalSize > 0) {
+            m_dLastPercentage += double(qCurSize) / m_qBatchTotalSize * 100;
+        }
+        emit signalCurArchiveName(QFileInfo(m_listFiles[m_iCurArchiveIndex]).fileName());
+        m_pCurJob = subjobs().at(0);
+        m_pCurJob->start();
     }
 }

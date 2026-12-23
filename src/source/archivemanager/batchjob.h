@@ -6,6 +6,7 @@
 #ifndef BATCHJOB_H
 #define BATCHJOB_H
 
+#include "uitools.h"
 #include "archivejob.h"
 
 #include <QFileInfo>
@@ -144,3 +145,53 @@ private:
 };
 
 #endif // BATCHJOB_H
+
+class BatchCreateJob : public BatchJob
+{
+    Q_OBJECT
+public:
+    explicit BatchCreateJob(QObject *parent = nullptr);
+    ~BatchCreateJob() override;
+
+    void setCompressOptions(const CompressOptions &options);
+    void setBatchTotalSize(qint64 qTotalSize);
+    void setMapItemSizes(const QMap<QString, qint64> &mapSizes);
+    bool setArchiveFiles(const QStringList &listFiles,
+                         const QStringList &listTargetPaths,
+                         UiTools::AssignPluginType eType);
+    void start() override;
+
+    bool doKill() override;
+
+Q_SIGNALS:
+    void signalCurArchiveName(const QString &strArchiveName);
+    void signalBatchSummary(int iSuccessCount, int iFailedCount,
+                            const QStringList &listFailedItems,
+                            const QStringList &listFailedReasons,
+                            const QStringList &listSuccessPaths);
+
+private Q_SLOTS:
+    void slotHandleSingleJobProgress(double dPercentage);
+    void slotHandleSingleJobCurFileName(const QString &strName);
+    void slotHandleSingleJobFinished();
+
+private:
+    bool addCreateItem(const QString &strSourceFile,
+                       const QString &strTargetPath,
+                       UiTools::AssignPluginType eType);
+
+    QStringList m_listFiles;
+    QStringList m_listTargetPaths;
+    CompressOptions m_stOptions;
+    UiTools::AssignPluginType m_ePluginType = UiTools::APT_Auto;
+    qint64 m_qBatchTotalSize = 0;
+    int m_iArchiveCount = 0;
+    int m_iCurArchiveIndex = 0;
+    double m_dLastPercentage = 0;
+    int m_iSuccessCount = 0;
+    int m_iFailedCount = 0;
+    QStringList m_listFailedItems;
+    QStringList m_listFailedReasons;
+    QStringList m_listSuccessPaths;
+    QMap<QString, qint64> m_mapItemSizes;
+};

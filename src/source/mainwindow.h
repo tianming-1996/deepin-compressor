@@ -522,7 +522,22 @@ private Q_SLOTS:
     /**
      * @brief slotFinishCalculateSize 计算文件大小后开始追加流程
      */
-    void slotFinishCalculateSize(qint64 size, QString strArchiveFullPath, QList<FileEntry> listAddEntry, CompressOptions stOptions, QList<FileEntry> listAllEntry);
+    void slotFinishCalculateSize(qint64 size, QString strArchiveFullPath, QList<FileEntry> listAddEntry, CompressOptions stOptions, QList<FileEntry> listAllEntry,
+                                 QMap<QString, qint64> mapItemSizes = QMap<QString, qint64>(),
+                                 QStringList listFailedItems = QStringList(),
+                                 QStringList listFailedReasons = QStringList());
+
+    void slotBatchFinishCalculateSize(qint64 qTotalSize, QString strArchiveFullPath,
+                                      QList<FileEntry> listAddEntry, CompressOptions stOptions,
+                                      QList<FileEntry> listAllEntry,
+                                      QMap<QString, qint64> mapItemSizes,
+                                      QStringList listFailedItems,
+                                      QStringList listFailedReasons);
+    void slotBatchCalcSizeError(const QString &strError, const QString &strToolTip);
+    void slotBatchSummary(int iSuccessCount, int iFailedCount,
+                          const QStringList &listFailedItems,
+                          const QStringList &listFailedReasons,
+                          const QStringList &listSuccessPaths);
 
     /**
      * @brief slotCheckFinished     文件检测结束处理
@@ -591,6 +606,20 @@ private:
     QString m_strCompressAliasRoot;
     bool m_needCleanupCompressAlias = false;
     ApplicationAdaptor *m_compressorInterface = nullptr;  // DBus interface
+
+    int m_iBatchSuccessCount = 0;
+    int m_iBatchFailedCount = 0;
+    QStringList m_listBatchFailedItems;
+    QStringList m_listBatchFailedReasons;
+    QStringList m_listBatchSuccessPaths;
+
+    struct BatchCreateParam {
+        QStringList listFiles;
+        QStringList listTargetPaths;
+        CompressOptions options;
+        QString strSuffix;
+    };
+    BatchCreateParam m_stBatchCreateParam;
 };
 
 class TitleWidget : public QWidget

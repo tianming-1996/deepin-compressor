@@ -104,6 +104,13 @@ public:
      */
     bool batchExtractFiles(const QStringList &listFiles, const QString &strTargetPath/*, bool bAutoCreatDir*/);
 
+    bool batchCreateArchives(const QStringList &listFiles,
+                             const QStringList &listTargetPaths,
+                             const CompressOptions &stOptions,
+                             UiTools::AssignPluginType eType,
+                             qint64 qBatchTotalSize = 0,
+                             const QMap<QString, qint64> &mapItemSizes = {});
+
     /**
      * @brief openFile          打开压缩包中文件
      * @param strArchiveFullPath    压缩包全路径
@@ -212,6 +219,11 @@ Q_SIGNALS:
      * @param strArchiveName        压缩包名称
      */
     void signalCurArchiveName(const QString &strArchiveName);
+
+    void signalBatchSummary(int iSuccessCount, int iFailedCount,
+                            const QStringList &listFailedItems,
+                            const QStringList &listFailedReasons,
+                            const QStringList &listSuccessPaths);
 
 private:
     explicit ArchiveManager(QObject *parent = nullptr);

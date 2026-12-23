@@ -607,3 +607,17 @@ TEST_F(UT_CompressSettingPage, test_slotEchoModeChanged)
     m_tester->slotEchoModeChanged(false);
     EXPECT_EQ(m_tester->m_pPasswordEdt->lineEdit()->testAttribute(Qt::WA_InputMethodEnabled), false);
 }
+
+TEST_F(UT_CompressSettingPage, test_slotBatchCreateToggled_001)
+{
+    m_tester->slotBatchCreateToggled(true);
+    EXPECT_EQ(m_tester->m_bBatchCreate, true);
+    EXPECT_EQ(m_tester->m_pFileNameEdt->isEnabled(), false);
+}
+
+TEST_F(UT_CompressSettingPage, test_slotBatchCreateToggled_002)
+{
+    m_tester->slotBatchCreateToggled(false);
+    EXPECT_EQ(m_tester->m_bBatchCreate, false);
+    EXPECT_EQ(m_tester->m_pFileNameEdt->isEnabled(), true);
+}

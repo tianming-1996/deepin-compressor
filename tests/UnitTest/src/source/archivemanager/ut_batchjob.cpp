@@ -209,3 +209,200 @@ TEST_F(UT_BatchExtractJob, test_doKill)
 {
     EXPECT_EQ(m_tester->doKill(), false);
 }
+
+// 测试BatchCreateJob
+class UT_BatchCreateJob : public ::testing::Test
+{
+public:
+    UT_BatchCreateJob(): m_tester(nullptr) {}
+
+public:
+    virtual void SetUp()
+    {
+        m_tester = new BatchCreateJob;
+    }
+
+    virtual void TearDown()
+    {
+        delete m_tester;
+    }
+
+protected:
+    BatchCreateJob *m_tester;
+};
+
+TEST_F(UT_BatchCreateJob, initTest)
+{
+
+}
+
+TEST_F(UT_BatchCreateJob, test_setCompressOptions)
+{
+    CompressOptions options;
+    options.iCompressionLevel = 5;
+    m_tester->setCompressOptions(options);
+    EXPECT_EQ(m_tester->m_stOptions.iCompressionLevel, 5);
+}
+
+TEST_F(UT_BatchCreateJob, test_setBatchTotalSize)
+{
+    m_tester->setBatchTotalSize(1024);
+    EXPECT_EQ(m_tester->m_qBatchTotalSize, 1024);
+}
+
+TEST_F(UT_BatchCreateJob, test_setMapItemSizes)
+{
+    QMap<QString, qint64> mapSizes;
+    mapSizes["file1.txt"] = 100;
+    mapSizes["file2.txt"] = 200;
+    m_tester->setMapItemSizes(mapSizes);
+    EXPECT_EQ(m_tester->m_mapItemSizes["file1.txt"], 100);
+    EXPECT_EQ(m_tester->m_mapItemSizes["file2.txt"], 200);
+}
+
+bool batchCreateJob_addCreateItem_stub_true(const QString &, const QString &, UiTools::AssignPluginType)
+{
+    return true;
+}
+
+bool batchCreateJob_addCreateItem_stub_false(const QString &, const QString &, UiTools::AssignPluginType)
+{
+    return false;
+}
+
+TEST_F(UT_BatchCreateJob, test_setArchiveFiles)
+{
+    Stub stub;
+    stub.set(ADDR(BatchCreateJob, addCreateItem), batchCreateJob_addCreateItem_stub_true);
+    bool b = m_tester->setArchiveFiles(QStringList() << "1.txt" << "2.txt", QStringList() << "1.7z" << "2.7z", UiTools::APT_Cli7z);
+    EXPECT_EQ(b, true);
+    EXPECT_EQ(m_tester->m_iArchiveCount, 2);
+}
+
+TEST_F(UT_BatchCreateJob, test_setArchiveFiles_empty)
+{
+    Stub stub;
+    stub.set(ADDR(BatchCreateJob, addCreateItem), batchCreateJob_addCreateItem_stub_false);
+    bool b = m_tester->setArchiveFiles(QStringList() << "1.txt", QStringList() << "1.7z", UiTools::APT_Cli7z);
+    EXPECT_EQ(b, false);
+}
+
+TEST_F(UT_BatchCreateJob, test_start_empty)
+{
+    m_tester->start();
+    EXPECT_EQ(m_tester->m_iCurArchiveIndex, 0);
+}
+
+TEST_F(UT_BatchCreateJob, test_start_with_subjob)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+    ExtractJob *pJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(pJob);
+    m_tester->m_listFiles << "1.txt";
+    m_tester->start();
+    EXPECT_EQ(m_tester->m_iCurArchiveIndex, 0);
+}
+
+TEST_F(UT_BatchCreateJob, test_doKill)
+{
+    EXPECT_EQ(m_tester->doKill(), false);
+}
+
+TEST_F(UT_BatchCreateJob, test_doKill_with_curJob)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+    JobStub::stub_ArchiveJob_kill(stub);
+    ExtractJob *pJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(pJob);
+    m_tester->m_pCurJob = pJob;
+    EXPECT_EQ(m_tester->doKill(), false);
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobProgress)
+{
+    m_tester->m_listFiles << "1.txt";
+    m_tester->m_qBatchTotalSize = 1024;
+    m_tester->m_iCurArchiveIndex = 0;
+    m_tester->m_mapItemSizes["1.txt"] = 512;
+    m_tester->slotHandleSingleJobProgress(50);
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobCurFileName)
+{
+    m_tester->slotHandleSingleJobCurFileName("1.txt");
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobFinished_normal)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+
+    m_tester->m_pCurJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(m_tester->m_pCurJob);
+    m_tester->m_pCurJob->m_eFinishedType = PFT_Nomral;
+    m_tester->m_listFiles << "1.txt";
+    m_tester->m_listTargetPaths << "1.7z";
+    m_tester->slotHandleSingleJobFinished();
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobFinished_error)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+
+    m_tester->m_pCurJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(m_tester->m_pCurJob);
+    m_tester->m_pCurJob->m_eFinishedType = PFT_Error;
+    m_tester->m_listFiles << "1.txt";
+    m_tester->m_listTargetPaths << "1.7z";
+    m_tester->slotHandleSingleJobFinished();
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobFinished_cancel)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+
+    m_tester->m_pCurJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(m_tester->m_pCurJob);
+    m_tester->m_pCurJob->m_eFinishedType = PFT_Cancel;
+    m_tester->m_listFiles << "1.txt";
+    m_tester->m_listTargetPaths << "1.7z";
+    m_tester->slotHandleSingleJobFinished();
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobFinished_all_done)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+
+    m_tester->m_pCurJob = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(m_tester->m_pCurJob);
+    m_tester->m_pCurJob->m_eFinishedType = PFT_Nomral;
+    m_tester->m_listFiles << "1.txt";
+    m_tester->m_listTargetPaths << "1.7z";
+    m_tester->slotHandleSingleJobFinished();
+    EXPECT_EQ(m_tester->m_iSuccessCount, 1);
+}
+
+TEST_F(UT_BatchCreateJob, test_slotHandleSingleJobFinished_next)
+{
+    Stub stub;
+    JobStub::stub_SingleJob_start(stub);
+
+    ExtractJob *pJob1 = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    ExtractJob *pJob2 = new ExtractJob(QList<FileEntry>(), nullptr, ExtractionOptions());
+    m_tester->addSubjob(pJob1);
+    m_tester->addSubjob(pJob2);
+    m_tester->m_pCurJob = pJob1;
+    m_tester->m_pCurJob->m_eFinishedType = PFT_Nomral;
+    m_tester->m_listFiles << "1.txt" << "2.txt";
+    m_tester->m_listTargetPaths << "1.7z" << "2.7z";
+    m_tester->m_qBatchTotalSize = 1024;
+    m_tester->m_mapItemSizes["2.txt"] = 512;
+    m_tester->slotHandleSingleJobFinished();
+    EXPECT_EQ(m_tester->m_iSuccessCount, 1);
+    EXPECT_EQ(m_tester->m_iCurArchiveIndex, 1);
+}

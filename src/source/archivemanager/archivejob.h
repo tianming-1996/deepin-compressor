@@ -34,6 +34,7 @@ public:
         JT_Comment,         // 注释
         JT_Convert,         // 转换
         JT_StepExtract,     // 分步解压
+        JT_BatchCreate,     // 批量创建压缩包
     };
 
     /**

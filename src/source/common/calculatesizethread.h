@@ -8,6 +8,7 @@
 
 #include "commonstruct.h"
 #include <QThread>
+#include <QMap>
 
 /**
  * @brief The CalculateSizeThread class
@@ -27,7 +28,10 @@ private:
     void ConstructAddOptionsByThread(const QString &path);
 
 Q_SIGNALS:
-    void signalFinishCalculateSize(qint64 size, QString strArchiveFullPath, QList<FileEntry> listAddEntry, CompressOptions stOptions, QList<FileEntry> listAllEntry);
+    void signalFinishCalculateSize(qint64 size, QString strArchiveFullPath, QList<FileEntry> listAddEntry, CompressOptions stOptions, QList<FileEntry> listAllEntry,
+                                  QMap<QString, qint64> mapItemSizes = QMap<QString, qint64>(),
+                                  QStringList listFailedItems = QStringList(),
+                                  QStringList listFailedReasons = QStringList());
     void signalError(const QString &strError, const QString &strToolTip);
 
 private:
@@ -38,6 +42,9 @@ private:
     qint64 m_qTotalSize = 0;            // 文件总大小
     QList<FileEntry> m_listAllEntry;    // 所有文件数据
     bool m_thread_stop = false;         // 结束线程
+    QMap<QString, qint64> m_mapItemSizes;     // 各源文件大小
+    QStringList m_listFailedItems;            // 失败项文件名
+    QStringList m_listFailedReasons;          // 失败原因
 };
 
 #endif // CALCULATESIZETHREAD_H

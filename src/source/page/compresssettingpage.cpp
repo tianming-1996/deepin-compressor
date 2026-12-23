@@ -144,8 +144,12 @@ void CompressSettingPage::setFileSize(const QStringList &listFiles, qint64 qSize
         } else {
             setDefaultName(fileinfobase.completeBaseName()); // 如果是文件，压缩包名为完整的文件名
         }
+        m_pBatchCreateBtn->hide();
+        m_pBatchCreateLbl->hide();
     } else {
         setDefaultName(tr("New Archive"));            // 如果是多文件，压缩包名为新建归档文件
+        m_pBatchCreateBtn->show();
+        m_pBatchCreateLbl->show();
     }
 }
 
@@ -235,6 +239,9 @@ void CompressSettingPage::initUI()
     m_pCompressLevelLbl = new DLabel(tr("Compression method") + ":", this);
     m_pCompressLevelCmb = new CustomCombobox(this);
     m_pAdvancedBtn = new CustomSwitchButton(this);
+    m_pBatchCreateBtn = new CustomSwitchButton(this);
+    m_pBatchCreateLbl = new DLabel(tr("Separate create"), this);
+    m_pBatchCreateLbl->setForegroundRole(DPalette::WindowText);
     m_pEncryptedLbl = new DLabel(tr("Encrypt the archive") + ":", this);
     m_pPasswordEdt = new DPasswordEdit(this);
     m_pCpuLbl = new DLabel(tr("CPU threads") + ":", this);
@@ -351,6 +358,14 @@ void CompressSettingPage::initUI()
     pRightLayout->addWidget(m_pCompressLevelLbl);
     pRightLayout->addWidget(m_pCompressLevelCmb);
     pRightLayout->addLayout(pAdvancedLayout);
+
+    QHBoxLayout *pBatchCreateLayout = new QHBoxLayout();
+    pBatchCreateLayout->addWidget(m_pBatchCreateLbl, 0, Qt::AlignLeft);
+    pBatchCreateLayout->addWidget(m_pBatchCreateBtn, 1, Qt::AlignRight);
+    m_pBatchCreateBtn->hide();
+    m_pBatchCreateLbl->hide();
+    pRightLayout->addLayout(pBatchCreateLayout);
+
     pRightLayout->addWidget(m_pCpuLbl);
     pRightLayout->addWidget(m_pCpuCmb);
     pRightLayout->addWidget(m_pEncryptedLbl);
@@ -413,6 +428,7 @@ void CompressSettingPage::initConnections()
     connect(m_pAdvancedBtn, &DSwitchButton::toggled, this, &CompressSettingPage::slotAdvancedEnabled);
     connect(m_pSplitCkb, &DCheckBox::stateChanged, this, &CompressSettingPage::slotSplitEdtEnabled);
     connect(m_pCompressBtn, &DPushButton::clicked, this, &CompressSettingPage::slotCompressClicked);
+    connect(m_pBatchCreateBtn, &DSwitchButton::toggled, this, &CompressSettingPage::slotBatchCreateToggled);
     connect(m_pPasswordEdt, &DPasswordEdit::echoModeChanged, this, &CompressSettingPage::slotEchoModeChanged);
     connect(m_pPasswordEdt, &DPasswordEdit::textEdited, this, &CompressSettingPage::slotPasswordChanged);
     connect(m_pCommentEdt, &DTextEdit::textChanged, this, &CompressSettingPage::slotCommentTextChanged);
@@ -1145,4 +1161,11 @@ void CompressSettingPage::mousePressEvent(QMouseEvent *event)
     }
     
     DWidget::mousePressEvent(event);
+}
+
+
+void CompressSettingPage::slotBatchCreateToggled(bool checked)
+{
+    m_bBatchCreate = checked;
+    m_pFileNameEdt->setEnabled(!checked);
 }

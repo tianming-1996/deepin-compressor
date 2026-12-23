@@ -323,6 +323,36 @@ bool ArchiveManager::batchExtractFiles(const QStringList &listFiles, const QStri
     return false;
 }
 
+bool ArchiveManager::batchCreateArchives(const QStringList &listFiles,
+                                         const QStringList &listTargetPaths,
+                                         const CompressOptions &stOptions,
+                                         UiTools::AssignPluginType eType,
+                                         qint64 qBatchTotalSize,
+                                         const QMap<QString, qint64> &mapItemSizes)
+{
+    qCDebug(appLog) << "Starting batchCreateArchives for" << listFiles.size() << "files";
+    SAFE_DELETE_ELE(m_pArchiveJob);
+
+    BatchCreateJob *pBatchJob = new BatchCreateJob(this);
+    pBatchJob->setCompressOptions(stOptions);
+    pBatchJob->setBatchTotalSize(qBatchTotalSize);
+    pBatchJob->setMapItemSizes(mapItemSizes);
+    if (!pBatchJob->setArchiveFiles(listFiles, listTargetPaths, eType)) {
+        delete pBatchJob;
+        return false;
+    }
+
+    connect(pBatchJob, &BatchCreateJob::signalprogress, this, &ArchiveManager::signalprogress);
+    connect(pBatchJob, &BatchCreateJob::signalCurFileName, this, &ArchiveManager::signalCurFileName);
+    connect(pBatchJob, &BatchCreateJob::signalCurArchiveName, this, &ArchiveManager::signalCurArchiveName);
+    connect(pBatchJob, &BatchCreateJob::signalBatchSummary, this, &ArchiveManager::signalBatchSummary);
+    connect(pBatchJob, &BatchCreateJob::signalJobFinshed, this, &ArchiveManager::slotJobFinished);
+
+    m_pArchiveJob = pBatchJob;
+    pBatchJob->start();
+    return true;
+}
+
 bool ArchiveManager::openFile(const QString &strArchiveFullPath, const FileEntry &stEntry, const QString &strTempExtractPath, const QString &strProgram)
 {
     qCDebug(appLog) << "Starting openFile operation for archive:" << strArchiveFullPath;

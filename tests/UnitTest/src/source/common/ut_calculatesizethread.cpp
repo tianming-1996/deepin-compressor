@@ -81,7 +81,8 @@ TEST_F(UT_CalculateSizeThread, test_run_002)
     QFileInfoStub::stub_QFileInfo_isDir(stub, false);
     QFileInfoStub::stub_QFileInfo_size(stub, 1);
     m_tester->run();
-    EXPECT_EQ(m_tester->m_thread_stop, true);
+    EXPECT_EQ(m_tester->m_thread_stop, false);
+    EXPECT_EQ(m_tester->m_listFailedItems.isEmpty(), false);
 }
 
 TEST_F(UT_CalculateSizeThread, test_run_003)
@@ -96,7 +97,8 @@ TEST_F(UT_CalculateSizeThread, test_run_003)
     QFileInfoStub::stub_QFileInfo_isSymLink(stub, false);
     m_tester->m_thread_stop = false;
     m_tester->run();
-    EXPECT_EQ(m_tester->m_thread_stop, true);
+    EXPECT_EQ(m_tester->m_thread_stop, false);
+    EXPECT_EQ(m_tester->m_listFailedItems.isEmpty(), false);
 }
 
 TEST_F(UT_CalculateSizeThread, test_run_004)
@@ -110,7 +112,8 @@ TEST_F(UT_CalculateSizeThread, test_run_004)
     QFileInfoStub::stub_QFileInfo_isReadable(stub, false);
     m_tester->m_thread_stop = false;
     m_tester->run();
-    EXPECT_EQ(m_tester->m_thread_stop, true);
+    EXPECT_EQ(m_tester->m_thread_stop, false);
+    EXPECT_EQ(m_tester->m_listFailedItems.isEmpty(), false);
 }
 
 TEST_F(UT_CalculateSizeThread, test_ConstructAddOptionsByThread_001)
@@ -173,4 +176,35 @@ TEST_F(UT_CalculateSizeThread, test_ConstructAddOptionsByThread_004)
     m_tester->m_thread_stop = false;
     m_tester->ConstructAddOptionsByThread("/a/b/");
     EXPECT_EQ(m_tester->m_thread_stop, false);
+}
+
+TEST_F(UT_CalculateSizeThread, test_run_skip_not_exists)
+{
+    Stub stub;
+    QElapsedTimerStub::stub_QElapsedTimer_start(stub);
+    QElapsedTimerStub::stub_QElapsedTimer_elapsed(stub, 1);
+    QFileInfoStub::stub_QFileInfo_exists(stub, false);
+    QFileInfoStub::stub_QFileInfo_isSymLink(stub, true);
+    QFileInfoStub::stub_QFileInfo_isReadable(stub, true);
+    QFileInfoStub::stub_QFileInfo_isDir(stub, false);
+    QFileInfoStub::stub_QFileInfo_size(stub, 1);
+    m_tester->m_thread_stop = false;
+    m_tester->run();
+    EXPECT_EQ(m_tester->m_thread_stop, false);
+    EXPECT_EQ(m_tester->m_listFailedItems.isEmpty(), false);
+}
+
+TEST_F(UT_CalculateSizeThread, test_run_skip_not_readable)
+{
+    Stub stub;
+    QElapsedTimerStub::stub_QElapsedTimer_start(stub);
+    QElapsedTimerStub::stub_QElapsedTimer_elapsed(stub, 1);
+    QFileInfoStub::stub_QFileInfo_exists(stub, true);
+    QFileInfoStub::stub_QFileInfo_isReadable(stub, false);
+    QFileInfoStub::stub_QFileInfo_isDir(stub, false);
+    QFileInfoStub::stub_QFileInfo_size(stub, 1);
+    m_tester->m_thread_stop = false;
+    m_tester->run();
+    EXPECT_EQ(m_tester->m_thread_stop, false);
+    EXPECT_EQ(m_tester->m_listFailedItems.isEmpty(), false);
 }

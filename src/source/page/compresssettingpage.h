@@ -232,6 +232,9 @@ private slots:
      */
     void slotEchoModeChanged(bool bEchoOn);
 
+    void slotBatchCreateToggled(bool checked);
+
+
 private:
     // 左侧界面
     DLabel *m_pTypePixmapLbl;        // 类型图标
@@ -272,6 +275,11 @@ private:
     QScrollArea *m_pRightScroll = nullptr;
     void *m_dconfig = nullptr; //读取dconfig配置
     bool m_isOrderMode = false;    //是否定制模式存储压缩方式优先
+
+    CustomSwitchButton *m_pBatchCreateBtn = nullptr;
+    DLabel *m_pBatchCreateLbl = nullptr;
+    bool m_bBatchCreate = false;
 };
+
 
 #endif // COMPRESSSETTINGPAGE_H
